@@ -11,7 +11,6 @@ Sync recent git commits to a GitHub Pull Request with an interactive TUI.
 - Git installed
 - GitHub CLI (`gh`) installed and authenticated
 - Go 1.24+ (to build from source)
-- Optional: `fzf` (for enhanced terminal UI, though not currently required)
 
 **Note:** When you first run `pr-sync`, it will automatically check if the GitHub CLI is installed and provide installation instructions if needed.
 
@@ -20,26 +19,26 @@ Sync recent git commits to a GitHub Pull Request with an interactive TUI.
 ### Homebrew (macOS/Linux)
 
 ```bash
-brew install <owner>/tap/pr-sync
+brew install the-corp-mark/tap/pr-sync
 pr-sync --help
 ```
 
 ### Binary Download
 
-Download the latest release from [GitHub Releases](https://github.com/<owner>/<repo>/releases) and add it to your `PATH`.
+Download the latest release from [GitHub Releases](https://github.com/the-corp-mark/pr-sync/releases) and add it to your `PATH`.
 
 ### From Source
 
 ```bash
-git clone <repo-url> && cd pr-sync
+git clone https://github.com/the-corp-mark/pr-sync && cd pr-sync
 make build
-./pr-sync --help
+./bin/pr-sync --help
 ```
 
-Or with `go install`:
+### With `go install`
 
 ```bash
-go install github.com/<owner>/pr-sync@latest
+go install github.com/the-corp-mark/pr-sync@latest
 ```
 
 Ensure `$HOME/go/bin` is on your `PATH`:
@@ -53,7 +52,8 @@ export PATH="$HOME/go/bin:$PATH"
 ### Local Build (Current Platform)
 
 ```bash
-make build          # Build pr-sync binary
+make build          # Build pr-sync binary to ./bin/pr-sync
+make install        # Install binary to $GOBIN (usually $HOME/go/bin)
 make build-all      # Build for all platforms (macOS, Linux, Windows)
 make clean          # Clean build artifacts
 ```
@@ -61,7 +61,7 @@ make clean          # Clean build artifacts
 ### View Version
 
 ```bash
-./pr-sync --version
+./bin/pr-sync --version
 ```
 
 ## Versioning
@@ -73,7 +73,7 @@ make clean          # Clean build artifacts
 ## Usage
 
 ```
-pr-sync --commits <N> [--title <title>] [--push <true|false>] [--create <true|false>] [--force-push/-F]
+pr-sync --commits <N> [--title <title>] [--push <true|false>] [--create <true|false>] [--force <lease|force>] [-F]
 ```
 
 ### Flags
@@ -81,32 +81,30 @@ pr-sync --commits <N> [--title <title>] [--push <true|false>] [--create <true|fa
 - **`--commits, -c` (required)**: Number of commits from HEAD to include.
   - `1` uses only the latest commit subject as the PR title if `--title` not provided.
   - `>1` prompts an interactive menu to select from commit titles, or allows custom input.
-  - No title required - will prompt interactively.
 
-- **`--title, -t`**: Title for the pull request. 
-  - If omitted with `--commits 1`, latest commit subject is used.
+- **`--title, -t`**: Title for the pull request.
+  - If omitted with `--commits 1`, the latest commit subject is used.
   - If omitted with `--commits > 1`, an interactive menu appears to select from available commit titles.
   - You can also select "Custom" to type a custom title with full support for spaces and special characters.
 
 - **`--push`**: Skip push confirmation prompt (non-interactive mode).
-  - `--push=true`: Always push changes (default is yes, so just press Enter in interactive mode).
-  - `--push=false`: Never push changes (default is yes, so select "No" in interactive mode).
-  - Omit to use interactive mode.
+  - `--push=true`: Always push changes.
+  - `--push=false`: Never push changes.
+  - Omit to use interactive mode (prompted with Force Push with Lease / Push / No).
 
 - **`--create`**: Skip create confirmation prompt (non-interactive mode).
-  - `--create=true`: Always create/update PR (default is no for new PRs, so you must confirm).
+  - `--create=true`: Always create/update PR.
   - `--create=false`: Never create/update PR.
   - Omit to use interactive mode.
 
-- **`--force, -f`**: Force push with `--force-with-lease` (safer option).
+- **`--force=lease, -f`**: Force push with `--force-with-lease` (safer option).
   - Use when your branch has diverged or when you need to overwrite remote changes safely.
   - Automatically enables pushing (implies `--push=true`).
   - Always uses `--force-with-lease` (not `--force`) for safety.
 
-- **`--force, -F`**: Force push with `--force` (aggressive option).
-  - Use with caution as this can potentially lose force-pushed changes from others.
+- **`--force=force, -F`**: Force push with `--force` (aggressive option).
+  - Use with caution as this can potentially overwrite force-pushed changes from others.
   - Automatically enables pushing (implies `--push=true`).
-  - May overwrite remote history more aggressively than `--force-with-lease`.
 
 ### Exit Conditions
 
@@ -126,17 +124,18 @@ pr-sync --commits 1
 ```
 
 Interactive flow:
-1. Checks for unpushed changes → prompts "Push changes?" (Yes/No, default Yes)
-2. If creating new PR → prompts "Create PR now?" (No/Yes, default No) 
+1. Checks for unpushed changes → prompts "Push changes?" (Force Push with Lease / Push / No)
+2. If creating new PR → prompts "Create PR now?" (No/Yes, default No)
 3. Shows PR URL
 
 Sample output:
 ```
-⚠ --push was not provided. Please select an option:
+⚠ --push/-p and --force options were not provided. Please select an option:
 
 Push changes?
 
-▶ Yes
+▶ Force Push with Lease
+  Push
   No
 
 [... git push output ...]
@@ -164,9 +163,9 @@ Sample menu:
 
 Select a PR title:
 
-▶ Current title: Current title (if updating existing PR)
-  feat(WIA-213): add SQL migration for Postgres RLS
-  refactor(WIA-213): update service_user_table_permissions
+▶ Current title: My existing PR title (if updating existing PR)
+  feat(ABC-123): add SQL migration for Postgres RLS
+  refactor(ABC-123): update service user table permissions
   Custom
 
 Controls: ↑/k up, ↓/j down, enter select, q quit
@@ -212,21 +211,21 @@ pr-sync --commits 1 --create=false
 pr-sync --commits 3 --title "Feature: Add auth" --push=true --create=true
 ```
 
-#### Force push when branch has diverged
+#### Force push when branch has diverged (safe)
 ```bash
 pr-sync --commits 1 --force=lease
 ```
 
-Or using the short form:
+Or using the short flag:
 ```bash
-pr-sync -c1 -f
+pr-sync -c 1 -f
 ```
 
-For aggressive force push (use with caution):
+#### Force push aggressively (use with caution)
 ```bash
 pr-sync --commits 1 --force=force
 # or
-pr-sync -c1 -F
+pr-sync -c 1 -F
 ```
 
 This automatically runs `git fetch` before pushing to avoid "stale info" errors.
@@ -257,7 +256,7 @@ When in menus (title selection, push confirmation, create confirmation):
 - **Existing PR**: Updated automatically via `gh pr edit` → Shows: `✓ Successfully updated PR #N` + URL
   - When updating, the existing PR title is offered as the first option in the commit title menu
 - **New PR**: Created directly via `gh pr create` → Shows: `✓ PR created` + URL
-  - This happens if no open PR exists, or if the previous PR is closed/merged/draft
+  - This happens if no open PR exists, or if the previous PR is closed/merged
 - Your existing `gh` CLI authentication is leveraged automatically.
 
 ### Push Handling
@@ -270,19 +269,18 @@ Before creating or updating a PR, the tool checks for unpushed commits:
 
 **Interactive Mode (default)**:
 - Detects unpushed changes
-- Prompts: `⚠ --push was not provided. Please select an option:` with Yes/No menu
-- Default: Yes (highlighted first)
-- Press Enter to accept default or navigate with arrow keys
+- Prompts: `⚠ --push/-p and --force options were not provided. Please select an option:` with `Force Push with Lease / Push / No` menu
 
 **Non-Interactive Mode**:
 - `--push=true`: Always push without prompting
 - `--push=false`: Skip push without prompting
-- `--force`: Automatically pushes (implies `--push=true`) with `--force-with-lease`
+- `--force=lease` / `-f`: Automatically pushes with `--force-with-lease`
+- `--force=force` / `-F`: Automatically pushes with `--force`
 
 **Force Push**:
-- `-f` or `--force-push=lease`: Uses `git push --force-with-lease` (safer, recommended)
+- `-f` or `--force=lease`: Uses `git push --force-with-lease` (safer, recommended)
 - `-F` or `--force=force`: Uses `git push --force` (aggressive, use with caution)
-- If either is set, automatically enables pushing (implies `--push=true`)
+- Either flag automatically enables pushing (implies `--push=true`)
 
 If pushing fails, the tool exits with an error.
 
@@ -291,8 +289,7 @@ If pushing fails, the tool exits with an error.
 **Interactive Mode (default)**:
 - Shows PR comparison URL (if available)
 - Prompts: `⚠ --create was not provided. Please select an option:` with No/Yes menu
-- Default: No (highlighted first) - requires confirmation to create
-- Press Enter to keep default or navigate with arrow keys
+- Default: No (highlighted first) — requires confirmation to create
 
 **Non-Interactive Mode**:
 - `--create=true`: Create without prompting
@@ -304,13 +301,13 @@ If pushing fails, the tool exits with an error.
 2. **Determine Title**:
    - Single commit: Auto-detect from latest commit
    - Multiple commits: Show interactive menu or use `--title` flag
-   - User can always select "Custom" to type custom title
-3. **Check for Unpushed Changes**: 
+   - User can always select "Custom" to type a custom title
+3. **Check for Unpushed Changes**:
    - Uses `git status` to detect unpushed commits
-   - Interactive prompt or `--push` flag determines action
+   - Interactive prompt or `--push` / `--force` flag determines action
 4. **Update or Create**:
    - If an open PR exists: Uses `gh pr edit` to update title and body
-   - If no open PR exists (or PR is not open): Uses `gh pr create` to create new PR
+   - If no open PR exists: Uses `gh pr create` to create new PR
 5. **Get PR URL**: Uses `gh pr view` to fetch actual PR URL
 6. **Return Result**: Displays success message with clickable PR URL
 
@@ -318,25 +315,19 @@ If pushing fails, the tool exits with an error.
 
 Run unit tests:
 ```bash
-gotestsum ./cmd
+make test
 ```
 
 Uses `stretchr/testify` for assertions and lightweight mocks for git and GitHub interactions.
 
-All 21 tests pass including:
-- Interactive menu navigation
-- Text input with special characters and spaces
-- Cancellation handling
-- Flag parsing and validation
-
 ## Troubleshooting
 
 - **"--title / -t was not provided. Please select one:"**: Multiple commits without title. Select from menu or provide `--title`.
-- **"selection cancelled by user"**: You pressed 'q' or Ctrl+C. Restart the command.
+- **"selection cancelled by user"**: You pressed `q` or Ctrl+C. Restart the command.
 - **"no title provided"**: You cancelled text input. Try again or use `--title` flag.
 - **"Error: -c, --commits must be greater than 0"**: The `--commits` flag must be at least 1.
-- **"Push changes?" menu**: Your branch has unpushed changes. Select Yes to push or No to skip.
-- **"Create PR now?" menu**: Confirms PR creation with diff. Select Yes to create or No to cancel.
+- **"Push changes?" menu**: Your branch has unpushed changes. Select an option or use `--push`/`--force` flags.
+- **"Create PR now?" menu**: Confirms PR creation. Select Yes to create or No to cancel.
 - **"failed to push changes"**: The git push command failed. Check branch status with `git status`.
 - **"failed to create PR"** or **"failed to update PR"**: Check authentication with `gh auth login` or repository permissions.
 
@@ -344,6 +335,6 @@ All 21 tests pass including:
 
 - Support additional PR options (e.g., draft status, reviewers, labels).
 - Add dry-run mode to preview changes without updating.
-- Support custom GitHub Enterprise instances (improved).
+- Support custom GitHub Enterprise instances.
 - Add colors to TUI for better visual feedback.
 - Support pinned/favorite commit templates.
